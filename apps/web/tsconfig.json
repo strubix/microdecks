@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "jsx": "preserve",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@microdecks/core": ["../../packages/core/src/index.ts"],
+      "@microdecks/audio": ["../../packages/audio/src/index.ts"],
+      "@microdecks/midi": ["../../packages/midi/src/index.ts"],
+      "@microdecks/mappings": ["../../packages/mappings/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "src/vite-env.d.ts"]
+}
