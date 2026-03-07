@@ -1,6 +1,7 @@
 import type { DeckId, EQState } from '@microdecks/core'
 import type { EQNodes } from './eq'
 
+import { EQBand } from '@microdecks/core'
 import { createEQ, setEQGain } from './eq'
 
 export interface AudioDeck {
@@ -96,7 +97,7 @@ export function setDeckVolume(deck: AudioDeck, volume: number): void {
 }
 
 export function setDeckEQ(deck: AudioDeck, eq: EQState): void {
-  setEQGain(deck.eq, 'hi', eq.hi)
-  setEQGain(deck.eq, 'mid', eq.mid)
-  setEQGain(deck.eq, 'low', eq.low)
+  setEQGain(deck.eq, EQBand.Hi, eq[EQBand.Hi])
+  setEQGain(deck.eq, EQBand.Mid, eq[EQBand.Mid])
+  setEQGain(deck.eq, EQBand.Low, eq[EQBand.Low])
 }

@@ -1,4 +1,6 @@
-import type { DeckId, DeckState, EQState } from './types'
+import type { DeckState, EQState } from './types'
+
+import { DeckId, EQBand, TransportState } from './types'
 
 const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'aiff', 'flac'])
 
@@ -16,13 +18,13 @@ export function isAudioFile(filename: string): boolean {
 }
 
 export function createDefaultEQ(): EQState {
-  return { hi: 0.5, mid: 0.5, low: 0.5 }
+  return { [EQBand.Hi]: 0.5, [EQBand.Mid]: 0.5, [EQBand.Low]: 0.5 }
 }
 
 export function createDefaultDeckState(id: DeckId): DeckState {
   return {
     id,
-    transport: 'stopped',
+    transport: TransportState.Stopped,
     volume: 0.8,
     eq: createDefaultEQ(),
     trackName: null,

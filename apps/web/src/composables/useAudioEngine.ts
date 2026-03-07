@@ -1,22 +1,13 @@
 import type { AudioEngine } from '@microdecks/audio'
-import type { DeckId, DeckState, EQState } from '@microdecks/core'
-
-import {
-  createAudioEngine,
-  loadTrack,
-  pause,
-  play,
-  setCrossfader,
-  setEQ,
-  setVolume,
-} from '@microdecks/audio'
-import { createDefaultDeckState } from '@microdecks/core'
+import { createAudioEngine, loadTrack, pause, play, setCrossfader, setEQ, setVolume, } from '@microdecks/audio'
+import type { DeckState, EQState } from '@microdecks/core'
+import { createDefaultDeckState, DeckId, TransportState } from '@microdecks/core'
 import { reactive, ref, shallowRef } from 'vue'
 
 const engine = shallowRef<AudioEngine | null>(null)
 
-const deckA: DeckState = reactive(createDefaultDeckState('A'))
-const deckB: DeckState = reactive(createDefaultDeckState('B'))
+const deckA: DeckState = reactive(createDefaultDeckState(DeckId.A))
+const deckB: DeckState = reactive(createDefaultDeckState(DeckId.B))
 const crossfader = ref<number>(0.5)
 
 function getEngine(): AudioEngine {
@@ -27,7 +18,7 @@ function getEngine(): AudioEngine {
 }
 
 function getDeckState(deckId: DeckId): DeckState {
-  return deckId === 'A' ? deckA : deckB
+  return deckId === DeckId.A ? deckA : deckB
 }
 
 export function useAudioEngine() {
@@ -36,19 +27,19 @@ export function useAudioEngine() {
     await loadTrack(eng, deckId, file)
     const deck = getDeckState(deckId)
     deck.trackName = file.name
-    deck.transport = 'paused'
+    deck.transport = TransportState.Paused
   }
 
   function togglePlay(deckId: DeckId): void {
     const eng = getEngine()
     const deck = getDeckState(deckId)
 
-    if (deck.transport === 'playing') {
+    if (deck.transport === TransportState.Playing) {
       pause(eng, deckId)
-      deck.transport = 'paused'
+      deck.transport = TransportState.Paused
     } else {
       play(eng, deckId)
-      deck.transport = 'playing'
+      deck.transport = TransportState.Playing
     }
   }
 

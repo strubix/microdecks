@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DeckId, DeckState } from '@microdecks/core'
 
+import { TransportState } from '@microdecks/core'
 import { useAudioEngine } from '@/composables/useAudioEngine'
 import { computed } from 'vue'
 
@@ -11,7 +12,7 @@ const { deckId, deck } = defineProps<{
 
 const { togglePlay } = useAudioEngine()
 
-const isPlaying = computed(() => deck.transport === 'playing')
+const isPlaying = computed(() => deck.transport === TransportState.Playing)
 const playLabel = computed(() => (isPlaying.value ? 'Pause' : 'Play'))
 </script>
 

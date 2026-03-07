@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DeckId } from '@microdecks/core'
 
+import { DeckId as DeckIdEnum } from '@microdecks/core'
 import { useAudioEngine } from '@/composables/useAudioEngine'
 import { useBrowser } from '@/composables/useBrowser'
 
@@ -16,7 +17,7 @@ async function loadToDeck(index: number, deckId: DeckId) {
 <template>
   <div class="browser">
     <div class="browser-header">
-      <span class="title">Browser</span>
+      <span class="title">MICRODECKS</span>
       <button @click="openFolder">Open Folder</button>
     </div>
     <div class="file-list">
@@ -29,8 +30,8 @@ async function loadToDeck(index: number, deckId: DeckId) {
       >
         <span class="file-name">{{ file.name }}</span>
         <div class="load-buttons">
-          <button class="small" @click.stop="loadToDeck(index, 'A')">A</button>
-          <button class="small" @click.stop="loadToDeck(index, 'B')">B</button>
+          <button class="small" @click.stop="loadToDeck(index, DeckIdEnum.A)">A</button>
+          <button class="small" @click.stop="loadToDeck(index, DeckIdEnum.B)">B</button>
         </div>
       </div>
       <div v-if="files.length === 0" class="empty">No folder selected</div>

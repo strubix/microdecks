@@ -1,6 +1,6 @@
-import type { DeckId, EQBand, MidiAction } from '@microdecks/core'
+import type { EQBand } from '@microdecks/core'
 
-import { eventBus } from '@microdecks/core'
+import { AppEvent, DeckId, EQBand as EQBandEnum, MidiAction, eventBus } from '@microdecks/core'
 import { xoneK3 } from '@microdecks/mappings'
 import { autoDetectAndConnect, initMIDI } from '@microdecks/midi'
 import { ref } from 'vue'
@@ -12,9 +12,9 @@ const connected = ref<boolean>(false)
 const deviceName = ref<string | null>(null)
 
 const EQ_ACTIONS = new Map<MidiAction, EQBand>([
-  ['eq:hi', 'hi'],
-  ['eq:mid', 'mid'],
-  ['eq:low', 'low'],
+  [MidiAction.EqHi, EQBandEnum.Hi],
+  [MidiAction.EqMid, EQBandEnum.Mid],
+  [MidiAction.EqLow, EQBandEnum.Low],
 ])
 
 export function useMidiController() {
@@ -23,7 +23,7 @@ export function useMidiController() {
   const { getFile, selectedIndex, scrollSelection, files } = useBrowser()
 
   function getDeckEQ(deckId: DeckId) {
-    return deckId === 'A' ? deckA.eq : deckB.eq
+    return deckId === DeckId.A ? deckA.eq : deckB.eq
   }
 
   async function setupMidi(): Promise<void> {
@@ -39,27 +39,27 @@ export function useMidiController() {
   }
 
   function bindEvents(): void {
-    eventBus.on('midi:connected', (name) => {
+    eventBus.on(AppEvent.MidiConnected, (name) => {
       deviceName.value = name
       connected.value = true
     })
 
-    eventBus.on('midi:note-on', ({ action, deckId }) => {
-      if (action === 'transport:play' && deckId) {
+    eventBus.on(AppEvent.MidiNoteOn, ({ action, deckId }) => {
+      if (action === MidiAction.TransportPlay && deckId) {
         togglePlay(deckId)
       }
 
-      if (action === 'browser:load' && deckId && files.value.length > 0) {
+      if (action === MidiAction.BrowserLoad && deckId && files.value.length > 0) {
         getFile(selectedIndex.value).then((file) => loadFile(deckId, file))
       }
     })
 
-    eventBus.on('midi:cc', ({ action, value, deckId }) => {
-      if (action === 'mixer:crossfader') {
+    eventBus.on(AppEvent.MidiCC, ({ action, value, deckId }) => {
+      if (action === MidiAction.MixerCrossfader) {
         updateCrossfader(value)
       }
 
-      if (action === 'mixer:volume' && deckId) {
+      if (action === MidiAction.MixerVolume && deckId) {
         updateVolume(deckId, value)
       }
 
@@ -69,7 +69,7 @@ export function useMidiController() {
         updateEQ(deckId, { ...currentEQ, [eqBand]: value })
       }
 
-      if (action === 'browser:scroll') {
+      if (action === MidiAction.BrowserScroll) {
         scrollSelection(value > 0.5 ? 1 : -1)
       }
     })

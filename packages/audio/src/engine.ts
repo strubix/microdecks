@@ -1,7 +1,8 @@
-import type { DeckId, EQState } from '@microdecks/core'
+import type { EQState } from '@microdecks/core'
 import type { AudioDeck } from './deck'
 
-import { clamp } from '@microdecks/core'
+import { DeckId, clamp } from '@microdecks/core'
+import { decodeAiff, isAiff } from './aiff'
 import {
   createDeck,
   loadBuffer,
@@ -25,8 +26,8 @@ export interface AudioEngine {
 export function createAudioEngine(): AudioEngine {
   const ctx = new AudioContext()
 
-  const deckA = createDeck(ctx, 'A')
-  const deckB = createDeck(ctx, 'B')
+  const deckA = createDeck(ctx, DeckId.A)
+  const deckB = createDeck(ctx, DeckId.B)
 
   const crossfaderGainA = ctx.createGain()
   const crossfaderGainB = ctx.createGain()
@@ -61,7 +62,9 @@ export async function loadTrack(engine: AudioEngine, deckId: DeckId, file: File)
   }
 
   const arrayBuffer = await file.arrayBuffer()
-  const audioBuffer = await engine.ctx.decodeAudioData(arrayBuffer)
+  const audioBuffer = isAiff(arrayBuffer)
+    ? decodeAiff(engine.ctx, arrayBuffer)
+    : await engine.ctx.decodeAudioData(arrayBuffer)
   const deck = getDeck(engine, deckId)
   loadBuffer(deck, audioBuffer)
 }

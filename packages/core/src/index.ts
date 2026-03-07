@@ -1,11 +1,18 @@
+export {
+  AppEvent,
+  DeckId,
+  EQBand,
+  MidiAction,
+  MidiMappingType,
+  MidiMessageType,
+  TransportState,
+} from './types'
+
 export type {
   AppEventMap,
   AudioFileEntry,
-  DeckId,
   DeckState,
-  EQBand,
   EQState,
-  MidiAction,
   MidiCCEvent,
   MidiCCMapping,
   MidiControlMapping,
@@ -13,7 +20,6 @@ export type {
   MidiNoteMapping,
   MidiNoteOnEvent,
   MixerState,
-  TransportState,
 } from './types'
 
 export { eventBus } from './events'

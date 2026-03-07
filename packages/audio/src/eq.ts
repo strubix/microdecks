@@ -1,4 +1,5 @@
 import type { EQBand } from '@microdecks/core'
+import { EQBand as EQBandEnum } from '@microdecks/core'
 
 export type EQNodes = Record<EQBand, BiquadFilterNode>
 
@@ -22,10 +23,9 @@ export function createEQ(ctx: AudioContext): EQNodes {
   low.connect(mid)
   mid.connect(hi)
 
-  return { low, mid, hi }
+  return { [EQBandEnum.Low]: low, [EQBandEnum.Mid]: mid, [EQBandEnum.Hi]: hi }
 }
 
 export function setEQGain(eq: EQNodes, band: EQBand, normalized: number): void {
-  const gain = (normalized - 0.5) * 24
-  eq[band].gain.value = gain
+  eq[band].gain.value = (normalized - 0.5) * 24
 }

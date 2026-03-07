@@ -1,27 +1,23 @@
 import type { MidiDeviceMapping } from '@microdecks/core'
 
+import { DeckId, MidiAction, MidiMappingType } from '@microdecks/core'
+
 export const xoneK3 = {
   name: 'Xone K3 V1',
   vendor: 'Allen & Heath',
   controls: [
-    { type: 'note', channel: 0, note: 36, action: 'transport:play', deckId: 'A' },
-    { type: 'note', channel: 0, note: 37, action: 'transport:play', deckId: 'B' },
+    { type: MidiMappingType.CC, channel: 14, cc: 0, action: MidiAction.TransportPlay, deckId: DeckId.A },
+    { type: MidiMappingType.Note, channel: 14, note: 25, action: MidiAction.TransportPlay, deckId: DeckId.B },
 
-    { type: 'cc', channel: 0, cc: 4, action: 'mixer:crossfader' },
+    { type: MidiMappingType.CC, channel: 14, cc: 4, action: MidiAction.EqHi, deckId: DeckId.A },
+    { type: MidiMappingType.CC, channel: 14, cc: 8, action: MidiAction.EqMid, deckId: DeckId.A },
+    { type: MidiMappingType.CC, channel: 14, cc: 12, action: MidiAction.EqLow, deckId: DeckId.A },
 
-    { type: 'cc', channel: 0, cc: 16, action: 'eq:hi', deckId: 'A' },
-    { type: 'cc', channel: 0, cc: 17, action: 'eq:mid', deckId: 'A' },
-    { type: 'cc', channel: 0, cc: 18, action: 'eq:low', deckId: 'A' },
+    { type: MidiMappingType.CC, channel: 14, cc: 5, action: MidiAction.EqHi, deckId: DeckId.B },
+    { type: MidiMappingType.CC, channel: 14, cc: 9, action: MidiAction.EqMid, deckId: DeckId.B },
+    { type: MidiMappingType.CC, channel: 14, cc: 13, action: MidiAction.EqLow, deckId: DeckId.B },
 
-    { type: 'cc', channel: 0, cc: 20, action: 'eq:hi', deckId: 'B' },
-    { type: 'cc', channel: 0, cc: 21, action: 'eq:mid', deckId: 'B' },
-    { type: 'cc', channel: 0, cc: 22, action: 'eq:low', deckId: 'B' },
-
-    { type: 'cc', channel: 0, cc: 8, action: 'mixer:volume', deckId: 'A' },
-    { type: 'cc', channel: 0, cc: 9, action: 'mixer:volume', deckId: 'B' },
-
-    { type: 'cc', channel: 0, cc: 1, action: 'browser:scroll' },
-    { type: 'note', channel: 0, note: 40, action: 'browser:load', deckId: 'A' },
-    { type: 'note', channel: 0, note: 41, action: 'browser:load', deckId: 'B' },
+    { type: MidiMappingType.CC, channel: 14, cc: 16, action: MidiAction.MixerVolume, deckId: DeckId.A },
+    { type: MidiMappingType.CC, channel: 14, cc: 17, action: MidiAction.MixerVolume, deckId: DeckId.B },
   ],
 } as const satisfies MidiDeviceMapping

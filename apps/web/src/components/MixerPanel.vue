@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { DeckId, EQBand } from '@microdecks/core'
 
+import { DeckId as DeckIdEnum, EQBand as EQBandEnum } from '@microdecks/core'
 import { useAudioEngine } from '@/composables/useAudioEngine'
 
 const { deckA, deckB, crossfader, updateVolume, updateCrossfader, updateEQ } = useAudioEngine()
 
 function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
-  const deck = deckId === 'A' ? deckA : deckB
+  const deck = deckId === DeckIdEnum.A ? deckA : deckB
   const eq = { ...deck.eq, [band]: Number.parseFloat(value) }
   updateEQ(deckId, eq)
 }
@@ -28,7 +29,7 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
               max="1"
               step="0.01"
               :value="deckA.eq.hi"
-              @input="handleEQ('A', 'hi', ($event.target as HTMLInputElement).value)"
+              @input="handleEQ(DeckIdEnum.A, EQBandEnum.Hi, ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div class="knob-row">
@@ -39,7 +40,7 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
               max="1"
               step="0.01"
               :value="deckA.eq.mid"
-              @input="handleEQ('A', 'mid', ($event.target as HTMLInputElement).value)"
+              @input="handleEQ(DeckIdEnum.A, EQBandEnum.Mid, ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div class="knob-row">
@@ -50,7 +51,7 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
               max="1"
               step="0.01"
               :value="deckA.eq.low"
-              @input="handleEQ('A', 'low', ($event.target as HTMLInputElement).value)"
+              @input="handleEQ(DeckIdEnum.A, EQBandEnum.Low, ($event.target as HTMLInputElement).value)"
             />
           </div>
         </div>
@@ -67,7 +68,7 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
               max="1"
               step="0.01"
               :value="deckB.eq.hi"
-              @input="handleEQ('B', 'hi', ($event.target as HTMLInputElement).value)"
+              @input="handleEQ(DeckIdEnum.B, EQBandEnum.Hi, ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div class="knob-row">
@@ -78,7 +79,7 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
               max="1"
               step="0.01"
               :value="deckB.eq.mid"
-              @input="handleEQ('B', 'mid', ($event.target as HTMLInputElement).value)"
+              @input="handleEQ(DeckIdEnum.B, EQBandEnum.Mid, ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div class="knob-row">
@@ -89,7 +90,7 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
               max="1"
               step="0.01"
               :value="deckB.eq.low"
-              @input="handleEQ('B', 'low', ($event.target as HTMLInputElement).value)"
+              @input="handleEQ(DeckIdEnum.B, EQBandEnum.Low, ($event.target as HTMLInputElement).value)"
             />
           </div>
         </div>
@@ -100,23 +101,25 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
       <div class="vol-row">
         <label>Vol A</label>
         <input
+          class="vertical-fader"
           type="range"
           min="0"
           max="1"
           step="0.01"
           :value="deckA.volume"
-          @input="updateVolume('A', parseFloat(($event.target as HTMLInputElement).value))"
+          @input="updateVolume(DeckIdEnum.A, parseFloat(($event.target as HTMLInputElement).value))"
         />
       </div>
       <div class="vol-row">
         <label>Vol B</label>
         <input
+          class="vertical-fader"
           type="range"
           min="0"
           max="1"
           step="0.01"
           :value="deckB.volume"
-          @input="updateVolume('B', parseFloat(($event.target as HTMLInputElement).value))"
+          @input="updateVolume(DeckIdEnum.B, parseFloat(($event.target as HTMLInputElement).value))"
         />
       </div>
     </div>
@@ -188,18 +191,22 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
 
 .volumes {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 24px;
 }
 
 .vol-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
 }
 
-.vol-row input[type='range'] {
-  width: 100%;
+.vertical-fader {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 120px;
 }
 
 .crossfader-section {

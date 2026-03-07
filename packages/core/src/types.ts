@@ -1,8 +1,48 @@
-export type DeckId = 'A' | 'B'
+export enum DeckId {
+  A = 'A',
+  B = 'B',
+}
 
-export type TransportState = 'stopped' | 'playing' | 'paused'
+export enum TransportState {
+  Stopped = 'stopped',
+  Playing = 'playing',
+  Paused = 'paused',
+}
 
-export type EQBand = 'hi' | 'mid' | 'low'
+export enum EQBand {
+  Hi = 'hi',
+  Mid = 'mid',
+  Low = 'low',
+}
+
+export enum MidiAction {
+  TransportPlay = 'transport:play',
+  MixerCrossfader = 'mixer:crossfader',
+  MixerVolume = 'mixer:volume',
+  EqHi = 'eq:hi',
+  EqMid = 'eq:mid',
+  EqLow = 'eq:low',
+  BrowserScroll = 'browser:scroll',
+  BrowserLoad = 'browser:load',
+}
+
+export enum AppEvent {
+  MidiConnected = 'midi:connected',
+  MidiMappingLoaded = 'midi:mapping-loaded',
+  MidiCC = 'midi:cc',
+  MidiNoteOn = 'midi:note-on',
+}
+
+export enum MidiMappingType {
+  CC = 'cc',
+  Note = 'note',
+}
+
+export enum MidiMessageType {
+  NoteOff = 0x80,
+  NoteOn = 0x90,
+  CC = 0xb0,
+}
 
 export type EQState = Record<EQBand, number>
 
@@ -25,18 +65,8 @@ export interface AudioFileEntry {
   handle: FileSystemFileHandle
 }
 
-export type MidiAction =
-  | 'transport:play'
-  | 'mixer:crossfader'
-  | 'mixer:volume'
-  | 'eq:hi'
-  | 'eq:mid'
-  | 'eq:low'
-  | 'browser:scroll'
-  | 'browser:load'
-
 export interface MidiCCMapping {
-  type: 'cc'
+  type: MidiMappingType.CC
   channel: number
   cc: number
   action: MidiAction
@@ -44,7 +74,7 @@ export interface MidiCCMapping {
 }
 
 export interface MidiNoteMapping {
-  type: 'note'
+  type: MidiMappingType.Note
   channel: number
   note: number
   action: MidiAction
@@ -71,8 +101,8 @@ export interface MidiNoteOnEvent {
 }
 
 export interface AppEventMap {
-  'midi:connected': string
-  'midi:mapping-loaded': string
-  'midi:cc': MidiCCEvent
-  'midi:note-on': MidiNoteOnEvent
+  [AppEvent.MidiConnected]: string
+  [AppEvent.MidiMappingLoaded]: string
+  [AppEvent.MidiCC]: MidiCCEvent
+  [AppEvent.MidiNoteOn]: MidiNoteOnEvent
 }
