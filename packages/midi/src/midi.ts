@@ -1,130 +1,208 @@
-import type { MidiControlMapping, MidiDeviceMapping } from '@microdecks/core'
+import type { MidiDeviceMapping } from '@microdecks/core'
 
-import { AppEvent, MidiAction, MidiMappingType, MidiMessageType, eventBus, midiToNormalized } from '@microdecks/core'
+import { AppEvent, eventBus } from '@microdecks/core'
 
-let midiAccess: MIDIAccess | null = null
-let activeInput: MIDIInput | null = null
-let activeMapping: MidiDeviceMapping | null = null
+import { decodeMessage, matchMapping } from './decode'
 
-const BUTTON_ACTIONS = new Set<MidiAction>([
-  MidiAction.TransportPlay,
-  MidiAction.BrowserLoad,
-])
-
-export async function initMIDI(): Promise<MIDIAccess> {
-  midiAccess = await navigator.requestMIDIAccess({ sysex: false })
-  return midiAccess
+export interface MidiInputInfo {
+  id: string
+  name: string
+  /** Name of the mapping bound to this input, null when no mapping matches */
+  mappingName: string | null
+  /** True for an unmapped input opened listen-only by the monitor */
+  listening: boolean
 }
 
-export function listDevices(): MIDIInput[] {
+interface Binding {
+  input: MIDIInput
+  name: string
+  mapping: MidiDeviceMapping
+}
+
+let midiAccess: MIDIAccess | null = null
+let mappings: readonly MidiDeviceMapping[] = []
+const bindings = new Map<string, Binding>()
+// A device exposing several matching ports (Xone:96 USB 1 and 2) is decoded from one port only:
+// the last port that sent a message keeps the mapping, another port takes over after a silence
+const CLAIM_TIMEOUT_MS = 2000
+const claimedPorts = new Map<string, { id: string; at: number }>()
+const inputsListeners = new Set<() => void>()
+// Unmapped inputs opened listen-only (raw messages, no decoding), off by default
+let listenUnmapped = false
+const unmappedInputs = new Map<string, MIDIInput>()
+
+export async function initMIDI(deviceMappings: readonly MidiDeviceMapping[]): Promise<void> {
+  const access = await navigator.requestMIDIAccess({ sysex: false })
+  attachMIDIAccess(access, deviceMappings)
+}
+
+export function attachMIDIAccess(
+  access: MIDIAccess,
+  deviceMappings: readonly MidiDeviceMapping[],
+): void {
+  disposeMIDI()
+  midiAccess = access
+  mappings = deviceMappings
+  midiAccess.onstatechange = handleStateChange
+  for (const input of midiAccess.inputs.values()) {
+    if (input.state === 'connected') {
+      bindInput(input)
+    }
+  }
+  notifyInputsChanged()
+}
+
+export function disposeMIDI(): void {
+  for (const id of [...bindings.keys()]) {
+    unbindInput(id, false)
+  }
+  listenUnmapped = false
+  for (const id of [...unmappedInputs.keys()]) {
+    releaseUnmapped(id)
+  }
+  if (midiAccess) {
+    midiAccess.onstatechange = null
+    midiAccess = null
+  }
+  mappings = []
+  notifyInputsChanged()
+}
+
+/** Called whenever a port appears, disappears or gets bound. Returns an unsubscribe function */
+export function onInputsChanged(callback: () => void): () => void {
+  inputsListeners.add(callback)
+  return () => inputsListeners.delete(callback)
+}
+
+function notifyInputsChanged(): void {
+  for (const callback of inputsListeners) {
+    callback()
+  }
+}
+
+export function listInputs(): MidiInputInfo[] {
   if (!midiAccess) {
     return []
   }
   return Array.from(midiAccess.inputs.values())
+    .filter((input) => input.state === 'connected')
+    .map((input) => ({
+      id: input.id,
+      name: input.name ?? 'Unknown device',
+      mappingName: bindings.get(input.id)?.mapping.name ?? null,
+      listening: unmappedInputs.has(input.id),
+    }))
 }
 
-export function connectDevice(input: MIDIInput): void {
-  if (activeInput) {
-    activeInput.onmidimessage = null
+/** Opens (or releases) every unmapped input in listen-only mode */
+export function setListenUnmapped(enabled: boolean): void {
+  listenUnmapped = enabled
+  if (midiAccess && enabled) {
+    for (const input of midiAccess.inputs.values()) {
+      if (input.state === 'connected') {
+        listenToUnmapped(input)
+      }
+    }
+  } else {
+    for (const id of [...unmappedInputs.keys()]) {
+      releaseUnmapped(id)
+    }
+  }
+  notifyInputsChanged()
+}
+
+function listenToUnmapped(input: MIDIInput): void {
+  if (bindings.has(input.id) || unmappedInputs.has(input.id)) {
+    return
+  }
+  const device = input.name ?? 'Unknown device'
+  unmappedInputs.set(input.id, input)
+  input.onmidimessage = (event) => {
+    if (event.data && event.data.length > 0) {
+      const [status, data1 = 0, data2 = 0] = event.data
+      eventBus.emit(AppEvent.MidiRawMessage, { device, status, data1, data2 })
+    }
+  }
+}
+
+function releaseUnmapped(id: string): void {
+  const input = unmappedInputs.get(id)
+  if (!input) {
+    return
+  }
+  unmappedInputs.delete(id)
+  input.onmidimessage = null
+  // Assigning onmidimessage opened the port implicitly, close it so Windows frees it
+  input.close().catch(() => {})
+}
+
+function bindInput(input: MIDIInput): void {
+  if (bindings.has(input.id)) {
+    return
+  }
+  const name = input.name ?? 'Unknown device'
+  const mapping = matchMapping(mappings, name)
+  if (!mapping) {
+    return
   }
 
-  activeInput = input
-  activeInput.onmidimessage = handleMidiMessage
-  eventBus.emit(AppEvent.MidiConnected, input.name ?? 'Unknown device')
-}
-
-export function bindMapping(mapping: MidiDeviceMapping): void {
-  activeMapping = mapping
+  const binding: Binding = { input, name, mapping }
+  bindings.set(input.id, binding)
+  input.onmidimessage = (event) => handleMessage(binding, event)
+  eventBus.emit(AppEvent.MidiConnected, name)
   eventBus.emit(AppEvent.MidiMappingLoaded, mapping.name)
 }
 
-export function autoDetectAndConnect(mapping: MidiDeviceMapping): boolean {
-  const devices = listDevices()
-  console.log('[MIDI] Devices found:', devices.map((d) => `"${d.name}" (manufacturer: "${d.manufacturer}")`).join(', ') || 'none')
-
-  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const vendorNorm = normalize(mapping.vendor)
-  const match = devices.find((d) => {
-    const dName = normalize(d.name ?? '')
-    const dManufacturer = normalize(d.manufacturer ?? '')
-    return dName.includes(vendorNorm) || dManufacturer.includes(vendorNorm)
-  })
-
-  if (match) {
-    console.log(`[MIDI] ${mapping.name} connected via "${match.name}"`)
-    connectDevice(match)
-    bindMapping(mapping)
-    return true
-  }
-
-  console.warn(`[MIDI] No device found for vendor "${mapping.vendor}"`)
-  return false
-}
-
-function findControl(
-  controls: readonly MidiControlMapping[],
-  channel: number,
-  messageType: MidiMessageType,
-  data1: number,
-): MidiControlMapping | undefined {
-  const isCC = messageType === MidiMessageType.CC
-  const isNote = messageType === MidiMessageType.NoteOn || messageType === MidiMessageType.NoteOff
-
-  return controls.find((c) => {
-    if (c.channel !== channel) {
-      return false
-    }
-    if (isCC && c.type === MidiMappingType.CC && c.cc === data1) {
-      return true
-    }
-
-    return isNote && c.type === MidiMappingType.Note && c.note === data1;
-  })
-}
-
-function handleMidiMessage(event: MIDIMessageEvent): void {
-  if (!activeMapping || !event.data) {
+function unbindInput(id: string, notify: boolean): void {
+  const binding = bindings.get(id)
+  if (!binding) {
     return
   }
-
-  const [status, data1, data2] = event.data
-  const channel = status & 0x0f
-  const messageType = (status & 0xf0) as MidiMessageType
-  console.log(`[MIDI] ch:${channel} type:0x${messageType.toString(16)} data1:${data1} data2:${data2}`)
-
-  const control = findControl(activeMapping.controls, channel, messageType, data1)
-
-  if (!control) {
-    return
+  binding.input.onmidimessage = null
+  bindings.delete(id)
+  if (claimedPorts.get(binding.mapping.name)?.id === id) {
+    claimedPorts.delete(binding.mapping.name)
   }
-
-  if (messageType === MidiMessageType.CC && control.type === MidiMappingType.CC) {
-    if (BUTTON_ACTIONS.has(control.action) && data2 > 0) {
-      eventBus.emit(AppEvent.MidiNoteOn, {
-        action: control.action,
-        deckId: control.deckId,
-      })
-    } else if (!BUTTON_ACTIONS.has(control.action)) {
-      eventBus.emit(AppEvent.MidiCC, {
-        action: control.action,
-        value: midiToNormalized(data2),
-        deckId: control.deckId,
-      })
-    }
-  }
-
-  if ((messageType === MidiMessageType.NoteOn || messageType === MidiMessageType.NoteOff) && control.type === MidiMappingType.Note) {
-    eventBus.emit(AppEvent.MidiNoteOn, {
-      action: control.action,
-      deckId: control.deckId,
-    })
+  if (notify) {
+    eventBus.emit(AppEvent.MidiDisconnected, binding.name)
   }
 }
 
-export function disconnect(): void {
-  if (activeInput) {
-    activeInput.onmidimessage = null
-    activeInput = null
+function handleStateChange(event: MIDIConnectionEvent): void {
+  const port = event.port
+  if (!port || port.type !== 'input') {
+    return
   }
-  activeMapping = null
+  if (port.state === 'connected') {
+    bindInput(port as MIDIInput)
+    if (listenUnmapped) {
+      listenToUnmapped(port as MIDIInput)
+    }
+  } else {
+    unbindInput(port.id, true)
+    releaseUnmapped(port.id)
+  }
+  notifyInputsChanged()
+}
+
+function handleMessage(binding: Binding, event: MIDIMessageEvent): void {
+  if (!event.data || event.data.length === 0) {
+    return
+  }
+  const [status, data1 = 0, data2 = 0] = event.data
+  eventBus.emit(AppEvent.MidiRawMessage, { device: binding.name, status, data1, data2 })
+
+  const id = binding.input.id
+  const claim = claimedPorts.get(binding.mapping.name)
+  if (claim && claim.id !== id && event.timeStamp - claim.at < CLAIM_TIMEOUT_MS) {
+    return
+  }
+  claimedPorts.set(binding.mapping.name, { id, at: event.timeStamp })
+
+  const decoded = decodeMessage(binding.mapping.controls, status, data1, data2)
+  if (decoded?.kind === 'cc') {
+    eventBus.emit(AppEvent.MidiCC, decoded.event)
+  } else if (decoded?.kind === 'press') {
+    eventBus.emit(AppEvent.MidiNoteOn, decoded.event)
+  }
 }

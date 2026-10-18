@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import type { DeckId, EQBand } from '@microdecks/core'
 
-import { DeckId as DeckIdEnum, EQBand as EQBandEnum } from '@microdecks/core'
 import { useAudioEngine } from '@/composables/useAudioEngine'
+import { DeckId as DeckIdEnum, EQBand as EQBandEnum, MixerMode } from '@microdecks/core'
+import { computed } from 'vue'
 
-const { deckA, deckB, crossfader, updateVolume, updateCrossfader, updateEQ } = useAudioEngine()
+const { deckA, deckB, crossfader, mixerMode, updateVolume, updateCrossfader, updateEQ } =
+  useAudioEngine()
+
+const isExternal = computed(() => mixerMode.value === MixerMode.External)
+
+function percent(value: number): string {
+  return `${Math.round(value * 100)}%`
+}
 
 function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
   const deck = deckId === DeckIdEnum.A ? deckA : deckB
@@ -17,7 +25,12 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
   <div class="mixer">
     <div class="mixer-header">Mixer</div>
 
-    <div class="eq-section">
+    <div v-if="isExternal" class="hardware-banner">
+      <strong>Mixing on hardware</strong>
+      <span>EQ, volume and crossfader live on the external mixer. Faders below mirror it via MIDI.</span>
+    </div>
+
+    <div v-else class="eq-section">
       <div class="eq-column">
         <label>EQ A</label>
         <div class="knob-group">
@@ -97,7 +110,22 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
       </div>
     </div>
 
-    <div class="volumes">
+    <div v-if="isExternal" class="volumes">
+      <div v-for="deck in [deckA, deckB]" :key="deck.id" class="vol-row">
+        <label>Vol {{ deck.id }}</label>
+        <div
+          class="meter"
+          role="meter"
+          :aria-label="`Deck ${deck.id} volume on hardware`"
+          aria-valuemin="0"
+          aria-valuemax="1"
+          :aria-valuenow="deck.volume"
+        >
+          <div class="meter-fill" :style="{ height: percent(deck.volume) }"></div>
+        </div>
+      </div>
+    </div>
+    <div v-else class="volumes">
       <div class="vol-row">
         <label>Vol A</label>
         <input
@@ -126,7 +154,19 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
 
     <div class="crossfader-section">
       <label>Crossfader</label>
+      <div
+        v-if="isExternal"
+        class="cf-indicator"
+        role="meter"
+        aria-label="Crossfader on hardware"
+        aria-valuemin="0"
+        aria-valuemax="1"
+        :aria-valuenow="crossfader"
+      >
+        <div class="cf-marker" :style="{ left: percent(crossfader) }"></div>
+      </div>
       <input
+        v-else
         type="range"
         min="0"
         max="1"
@@ -159,6 +199,61 @@ function handleEQ(deckId: DeckId, band: EQBand, value: string): void {
   font-size: 16px;
   text-align: center;
   color: var(--accent);
+}
+
+.hardware-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.hardware-banner strong {
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.meter {
+  position: relative;
+  width: 8px;
+  height: 120px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.meter-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--accent);
+}
+
+.cf-indicator {
+  position: relative;
+  height: 6px;
+  margin: 5px 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.cf-marker {
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 16px;
+  background: var(--accent);
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
 }
 
 .eq-section {

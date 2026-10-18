@@ -1,8 +1,21 @@
+export type { DecodedMessage, ParsedStatus } from './decode'
+export type { MidiInputInfo } from './midi'
+
 export {
-  autoDetectAndConnect,
-  bindMapping,
-  connectDevice,
-  disconnect,
+  BUTTON_ACTIONS,
+  decodeMessage,
+  findControl,
+  isNotePress,
+  matchMapping,
+  normalizePortName,
+  parseStatus,
+  relativeDelta,
+} from './decode'
+export {
+  attachMIDIAccess,
+  disposeMIDI,
   initMIDI,
-  listDevices,
+  listInputs,
+  onInputsChanged,
+  setListenUnmapped,
 } from './midi'

@@ -1,6 +1,6 @@
 import type { AudioFileEntry } from '@microdecks/core'
 
-import { isAudioFile } from '@microdecks/core'
+import { clamp, isAudioFile } from '@microdecks/core'
 import { ref } from 'vue'
 
 const files = ref<AudioFileEntry[]>([])
@@ -28,10 +28,10 @@ export function useBrowser() {
   }
 
   function scrollSelection(delta: number) {
-    const next = selectedIndex.value + delta
-    if (next >= 0 && next < files.value.length) {
-      selectedIndex.value = next
+    if (files.value.length === 0) {
+      return
     }
+    selectedIndex.value = clamp(selectedIndex.value + delta, 0, files.value.length - 1)
   }
 
   return {

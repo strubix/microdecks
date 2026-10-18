@@ -5,6 +5,8 @@ export {
   MidiAction,
   MidiMappingType,
   MidiMessageType,
+  MidiValueMode,
+  MixerMode,
   TransportState,
 } from './types'
 
@@ -19,6 +21,7 @@ export type {
   MidiDeviceMapping,
   MidiNoteMapping,
   MidiNoteOnEvent,
+  MidiRawMessageEvent,
   MixerState,
 } from './types'
 

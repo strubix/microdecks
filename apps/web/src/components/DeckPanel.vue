@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { DeckId, DeckState } from '@microdecks/core'
 
-import { TransportState } from '@microdecks/core'
 import { useAudioEngine } from '@/composables/useAudioEngine'
+import { TransportState } from '@microdecks/core'
 import { computed } from 'vue'
 
 const { deckId, deck } = defineProps<{
@@ -10,7 +10,7 @@ const { deckId, deck } = defineProps<{
   deck: DeckState
 }>()
 
-const { togglePlay } = useAudioEngine()
+const { togglePlay, cue } = useAudioEngine()
 
 const isPlaying = computed(() => deck.transport === TransportState.Playing)
 const playLabel = computed(() => (isPlaying.value ? 'Pause' : 'Play'))
@@ -28,6 +28,14 @@ const playLabel = computed(() => (isPlaying.value ? 'Pause' : 'Play'))
       <span v-if="isPlaying" class="playing-indicator">Playing</span>
     </div>
     <div class="controls">
+      <button
+        class="cue-btn"
+        :disabled="!deck.trackName"
+        title="Paused: set the cue point. Playing: back to the cue point"
+        @click="cue(deckId)"
+      >
+        Cue
+      </button>
       <button class="play-btn" :class="{ active: isPlaying }" @click="togglePlay(deckId)">
         {{ playLabel }}
       </button>
@@ -96,15 +104,25 @@ const playLabel = computed(() => (isPlaying.value ? 'Pause' : 'Play'))
 
 .controls {
   display: flex;
-  justify-content: center;
+  gap: 8px;
 }
 
+.cue-btn,
 .play-btn {
-  width: 100%;
   padding: 10px;
   font-weight: 700;
   font-size: 14px;
   text-transform: uppercase;
+}
+
+.cue-btn {
+  flex: 1;
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+.play-btn {
+  flex: 2;
 }
 
 .play-btn.active {

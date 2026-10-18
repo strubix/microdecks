@@ -17,6 +17,7 @@ export enum EQBand {
 
 export enum MidiAction {
   TransportPlay = 'transport:play',
+  TransportCue = 'transport:cue',
   MixerCrossfader = 'mixer:crossfader',
   MixerVolume = 'mixer:volume',
   EqHi = 'eq:hi',
@@ -28,9 +29,26 @@ export enum MidiAction {
 
 export enum AppEvent {
   MidiConnected = 'midi:connected',
+  MidiDisconnected = 'midi:disconnected',
   MidiMappingLoaded = 'midi:mapping-loaded',
   MidiCC = 'midi:cc',
   MidiNoteOn = 'midi:note-on',
+  MidiRawMessage = 'midi:raw-message',
+}
+
+export enum MixerMode {
+  /** EQ, volume and crossfader are applied in WebAudio, both decks share one output */
+  Internal = 'internal',
+  /** Each deck goes to its own output (e.g. a Xone:96 USB channel), mixing happens in hardware */
+  External = 'external',
+}
+
+export enum MidiValueMode {
+  Absolute = 'absolute',
+  /** 1..63 = +n, 65..127 = -(128 - n) */
+  RelativeTwosComplement = 'relative-twos-complement',
+  /** 64 = 0, above = +, below = - */
+  RelativeOffset64 = 'relative-offset-64',
 }
 
 export enum MidiMappingType {
@@ -71,6 +89,8 @@ export interface MidiCCMapping {
   cc: number
   action: MidiAction
   deckId?: DeckId
+  /** Defaults to MidiValueMode.Absolute */
+  valueMode?: MidiValueMode
 }
 
 export interface MidiNoteMapping {
@@ -86,6 +106,8 @@ export type MidiControlMapping = MidiCCMapping | MidiNoteMapping
 export interface MidiDeviceMapping {
   name: string
   vendor: string
+  /** Matched against the normalized MIDI port name (lowercase, alphanumerics only), e.g. 'xonek3' */
+  portMatch: string
   controls: MidiControlMapping[]
 }
 
@@ -93,6 +115,8 @@ export interface MidiCCEvent {
   action: MidiAction
   value: number
   deckId: DeckId | undefined
+  /** Signed step count, only set for relative controls (encoders) */
+  delta?: number
 }
 
 export interface MidiNoteOnEvent {
@@ -100,9 +124,18 @@ export interface MidiNoteOnEvent {
   deckId: DeckId | undefined
 }
 
+export interface MidiRawMessageEvent {
+  device: string
+  status: number
+  data1: number
+  data2: number
+}
+
 export interface AppEventMap {
   [AppEvent.MidiConnected]: string
+  [AppEvent.MidiDisconnected]: string
   [AppEvent.MidiMappingLoaded]: string
   [AppEvent.MidiCC]: MidiCCEvent
   [AppEvent.MidiNoteOn]: MidiNoteOnEvent
+  [AppEvent.MidiRawMessage]: MidiRawMessageEvent
 }

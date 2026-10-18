@@ -1,15 +1,18 @@
 import type { EQBand } from '@microdecks/core'
+import type { MidiInputInfo } from '@microdecks/midi'
 
 import { AppEvent, DeckId, EQBand as EQBandEnum, MidiAction, eventBus } from '@microdecks/core'
-import { xoneK3 } from '@microdecks/mappings'
-import { autoDetectAndConnect, initMIDI } from '@microdecks/midi'
-import { ref } from 'vue'
+import { allMappings } from '@microdecks/mappings'
+import { initMIDI, listInputs, onInputsChanged, setListenUnmapped } from '@microdecks/midi'
+import { computed, shallowRef } from 'vue'
 
 import { useAudioEngine } from './useAudioEngine'
 import { useBrowser } from './useBrowser'
 
-const connected = ref<boolean>(false)
-const deviceName = ref<string | null>(null)
+const inputs = shallowRef<MidiInputInfo[]>([])
+const devices = computed(() => inputs.value.filter((input) => input.mappingName !== null))
+const connected = computed(() => devices.value.length > 0)
+let inputsSubscribed = false
 
 const EQ_ACTIONS = new Map<MidiAction, EQBand>([
   [MidiAction.EqHi, EQBandEnum.Hi],
@@ -18,7 +21,7 @@ const EQ_ACTIONS = new Map<MidiAction, EQBand>([
 ])
 
 export function useMidiController() {
-  const { togglePlay, updateVolume, updateCrossfader, updateEQ, deckA, deckB, loadFile } =
+  const { togglePlay, cue, updateVolume, updateCrossfader, updateEQ, deckA, deckB, loadFile } =
     useAudioEngine()
   const { getFile, selectedIndex, scrollSelection, files } = useBrowser()
 
@@ -27,26 +30,27 @@ export function useMidiController() {
   }
 
   async function setupMidi(): Promise<void> {
+    if (!inputsSubscribed) {
+      inputsSubscribed = true
+      onInputsChanged(() => {
+        inputs.value = listInputs()
+      })
+    }
     try {
-      await initMIDI()
-      const found = autoDetectAndConnect(xoneK3)
-      if (found) {
-        connected.value = true
-      }
+      await initMIDI(allMappings)
     } catch {
       console.warn('WebMIDI not available')
     }
   }
 
   function bindEvents(): void {
-    eventBus.on(AppEvent.MidiConnected, (name) => {
-      deviceName.value = name
-      connected.value = true
-    })
-
     eventBus.on(AppEvent.MidiNoteOn, ({ action, deckId }) => {
       if (action === MidiAction.TransportPlay && deckId) {
         togglePlay(deckId)
+      }
+
+      if (action === MidiAction.TransportCue && deckId) {
+        cue(deckId)
       }
 
       if (action === MidiAction.BrowserLoad && deckId && files.value.length > 0) {
@@ -54,7 +58,7 @@ export function useMidiController() {
       }
     })
 
-    eventBus.on(AppEvent.MidiCC, ({ action, value, deckId }) => {
+    eventBus.on(AppEvent.MidiCC, ({ action, value, deckId, delta }) => {
       if (action === MidiAction.MixerCrossfader) {
         updateCrossfader(value)
       }
@@ -70,14 +74,16 @@ export function useMidiController() {
       }
 
       if (action === MidiAction.BrowserScroll) {
-        scrollSelection(value > 0.5 ? 1 : -1)
+        scrollSelection(delta ?? (value > 0.5 ? 1 : -1))
       }
     })
   }
 
   return {
+    inputs,
+    devices,
     connected,
-    deviceName,
+    setListenUnmapped,
     setupMidi,
     bindEvents,
   }

@@ -36,6 +36,7 @@ export function decodeAiff(ctx: AudioContext, buffer: ArrayBuffer): AudioBuffer 
   let bitsPerSample = 0
   let numFrames = 0
   let pcmOffset = 0
+  let pcmLength = 0
 
   let offset = 12
   while (offset + 8 <= buffer.byteLength) {
@@ -70,6 +71,9 @@ export function decodeAiff(ctx: AudioContext, buffer: ArrayBuffer): AudioBuffer 
   }
 
   const bytesPerSample = bitsPerSample / 8
+  // COMM may announce more frames than the SSND chunk actually holds (truncated files)
+  const availableFrames = Math.floor(pcmLength / (bytesPerSample * channels))
+  numFrames = Math.min(numFrames, availableFrames)
   const audioBuffer = ctx.createBuffer(channels, numFrames, sampleRate)
 
   for (let ch = 0; ch < channels; ch++) {

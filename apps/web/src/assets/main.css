@@ -14,6 +14,7 @@
   --text-primary: #eee;
   --text-secondary: #aaa;
   --border: #333;
+  --warning: #f0a04b;
 }
 
 html,
@@ -47,6 +48,24 @@ button:hover {
 
 button:active {
   background: var(--accent);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+select {
+  border: 1px solid var(--border);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+select:disabled {
+  opacity: 0.5;
 }
 
 input[type="range"] {

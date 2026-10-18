@@ -1,7 +1,24 @@
-import type { AudioEngine } from '@microdecks/audio'
-import { createAudioEngine, loadTrack, pause, play, setCrossfader, setEQ, setVolume, } from '@microdecks/audio'
+import type { AudioEngine, OutputRouting, SinkStatus } from '@microdecks/audio'
 import type { DeckState, EQState } from '@microdecks/core'
-import { createDefaultDeckState, DeckId, TransportState } from '@microdecks/core'
+
+import {
+  setDeckOutput as applyDeckOutput,
+  setMainOutput as applyMainOutput,
+  setMixerMode as applyMixerMode,
+  setOutputRouting as applyOutputRouting,
+  createAudioEngine,
+  createDefaultSinkStatus,
+  cue as cueDeck,
+  isDeckPlaying,
+  isOutputSelectionSupported,
+  loadTrack,
+  pause,
+  play,
+  setCrossfader,
+  setEQ,
+  setVolume,
+} from '@microdecks/audio'
+import { DeckId, MixerMode, TransportState, createDefaultDeckState } from '@microdecks/core'
 import { reactive, ref, shallowRef } from 'vue'
 
 const engine = shallowRef<AudioEngine | null>(null)
@@ -9,16 +26,30 @@ const engine = shallowRef<AudioEngine | null>(null)
 const deckA: DeckState = reactive(createDefaultDeckState(DeckId.A))
 const deckB: DeckState = reactive(createDefaultDeckState(DeckId.B))
 const crossfader = ref<number>(0.5)
+const mixerMode = ref<MixerMode>(MixerMode.Internal)
+const outputStatus = reactive<Record<DeckId, SinkStatus>>({
+  [DeckId.A]: createDefaultSinkStatus(),
+  [DeckId.B]: createDefaultSinkStatus(),
+})
+const outputSelectionSupported = isOutputSelectionSupported()
 
 function getEngine(): AudioEngine {
   if (!engine.value) {
-    engine.value = createAudioEngine()
+    engine.value = createAudioEngine({
+      onSinkStatus: (deckId, status) => {
+        outputStatus[deckId] = status
+      },
+    })
   }
   return engine.value
 }
 
 function getDeckState(deckId: DeckId): DeckState {
   return deckId === DeckId.A ? deckA : deckB
+}
+
+function isInternal(): boolean {
+  return mixerMode.value === MixerMode.Internal
 }
 
 export function useAudioEngine() {
@@ -43,32 +74,79 @@ export function useAudioEngine() {
     }
   }
 
-  function updateVolume(deckId: DeckId, value: number): void {
+  function cue(deckId: DeckId): void {
     const eng = getEngine()
-    setVolume(eng, deckId, value)
+    const deck = getDeckState(deckId)
+    if (!deck.trackName) {
+      return
+    }
+    cueDeck(eng, deckId)
+    deck.transport = isDeckPlaying(eng, deckId) ? TransportState.Playing : TransportState.Paused
+  }
+
+  // In External mode the hardware mixes: the UI mirrors the faders, the audio stays flat
+  function updateVolume(deckId: DeckId, value: number): void {
     getDeckState(deckId).volume = value
+    if (isInternal()) {
+      setVolume(getEngine(), deckId, value)
+    }
   }
 
   function updateCrossfader(value: number): void {
-    const eng = getEngine()
-    setCrossfader(eng, value)
     crossfader.value = value
+    if (isInternal()) {
+      setCrossfader(getEngine(), value)
+    }
   }
 
   function updateEQ(deckId: DeckId, eq: EQState): void {
-    const eng = getEngine()
-    setEQ(eng, deckId, eq)
     getDeckState(deckId).eq = { ...eq }
+    if (isInternal()) {
+      setEQ(getEngine(), deckId, eq)
+    }
+  }
+
+  async function setMixerMode(mode: MixerMode): Promise<void> {
+    const eng = getEngine()
+    mixerMode.value = mode
+    if (mode === MixerMode.Internal) {
+      for (const deck of [deckA, deckB]) {
+        setVolume(eng, deck.id, deck.volume)
+        setEQ(eng, deck.id, deck.eq)
+      }
+      setCrossfader(eng, crossfader.value)
+    }
+    await applyMixerMode(eng, mode)
+  }
+
+  function setDeckOutput(deckId: DeckId, sinkId: string): Promise<void> {
+    return applyDeckOutput(getEngine(), deckId, sinkId)
+  }
+
+  function setMainOutput(sinkId: string): Promise<void> {
+    return applyMainOutput(getEngine(), sinkId)
+  }
+
+  function setOutputRouting(routing: OutputRouting): Promise<void> {
+    return applyOutputRouting(getEngine(), routing)
   }
 
   return {
     deckA,
     deckB,
     crossfader,
+    mixerMode,
+    outputStatus,
+    outputSelectionSupported,
     loadFile,
     togglePlay,
+    cue,
     updateVolume,
     updateCrossfader,
     updateEQ,
+    setMixerMode,
+    setDeckOutput,
+    setMainOutput,
+    setOutputRouting,
   }
 }

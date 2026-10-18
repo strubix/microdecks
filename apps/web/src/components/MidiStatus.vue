@@ -1,14 +1,30 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+
+import MidiMonitor from '@/components/MidiMonitor.vue'
 import { useMidiController } from '@/composables/useMidiController'
 
-const { connected, deviceName } = useMidiController()
+const { connected, devices } = useMidiController()
+const monitorOpen = ref(false)
 </script>
 
 <template>
   <div class="midi-status">
     <span class="dot" :class="{ active: connected }"></span>
-    <span v-if="connected">{{ deviceName }}</span>
+    <span v-if="connected" class="devices">
+      <span v-for="device in devices" :key="device.id" class="device">{{ device.name }}</span>
+    </span>
     <span v-else>No MIDI device</span>
+    <button
+      type="button"
+      class="monitor-toggle"
+      :class="{ active: monitorOpen }"
+      :aria-pressed="monitorOpen"
+      @click="monitorOpen = !monitorOpen"
+    >
+      MIDI monitor
+    </button>
+    <MidiMonitor v-if="monitorOpen" />
   </div>
 </template>
 
@@ -33,5 +49,21 @@ const { connected, deviceName } = useMidiController()
 
 .dot.active {
   background: #4caf50;
+}
+
+.devices {
+  display: flex;
+  gap: 12px;
+}
+
+.monitor-toggle {
+  margin-left: auto;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.monitor-toggle.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 </style>
